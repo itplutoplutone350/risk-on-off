@@ -233,7 +233,7 @@
             window.open(urlWhatsApp, '_blank');
         }
 
-        async function eseguiAnalisi() {
+        async function eseguiAnalisi(tentativo = 1) {
             const loadingEl = document.getElementById('loading');
             const btnEl = document.getElementById('btn-analizza');
             
@@ -263,15 +263,22 @@
                     localStorage.setItem('risk_history', JSON.stringify(history));
                     aggiornaInterfaccia(history, result.data.titoli);
                 } else {
-                    alert('Errore: ' + (result.error || 'Impossibile completare l\'analisi'));
+                    throw new Error(result.error || 'Impossibile completare l\'analisi');
                 }
             } catch (err) {
-                console.error('Errore di rete:', err);
-                alert('Errore di connessione con il server.');
+                console.error('Errore analisi:', err);
+                if (tentativo < 4) {
+                    loadingEl.textContent = '⚠️ Errore: ' + err.message + ' — nuovo tentativo tra 10 secondi (' + tentativo + '/3)…';
+                    setTimeout(() => eseguiAnalisi(tentativo + 1), 10000);
+                    return;
+                }
+                alert('Errore dopo 3 tentativi: ' + err.message);
             } finally {
+                if (tentativo >= 4 || !loadingEl.textContent.includes('nuovo tentativo')) {
                 loadingEl.classList.add('hidden');
                 btnEl.disabled = false;
                 btnEl.classList.remove('opacity-50');
+                }
             }
         }
 
