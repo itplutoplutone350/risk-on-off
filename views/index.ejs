@@ -238,6 +238,7 @@
             const btnEl = document.getElementById('btn-analizza');
             
             loadingEl.classList.remove('hidden');
+            loadingEl.textContent = tentativo > 1 ? '🔄 Nuovo tentativo ' + tentativo + '/4 in corso…' : 'Elaborazione doppia analisi in corso (Macroeconomia, Italia e Titoli)...';
             btnEl.disabled = true;
             btnEl.classList.add('opacity-50');
 
@@ -269,7 +270,9 @@
                 console.error('Errore analisi:', err);
                 if (tentativo < 4) {
                     loadingEl.textContent = '⚠️ Errore: ' + err.message + ' — nuovo tentativo tra 10 secondi (' + tentativo + '/3)…';
-                    setTimeout(() => eseguiAnalisi(tentativo + 1), 10000);
+                    let secondi = 10;
+                    const conto = setInterval(() => { secondi--; if (secondi > 0) loadingEl.textContent = '⚠️ Errore: ' + err.message + ' — nuovo tentativo tra ' + secondi + ' secondi (' + tentativo + '/3)…'; }, 1000);
+                    setTimeout(() => { clearInterval(conto); eseguiAnalisi(tentativo + 1); }, 10000);
                     return;
                 }
                 alert('Errore dopo 3 tentativi: ' + err.message);
