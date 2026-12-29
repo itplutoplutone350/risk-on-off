@@ -40,6 +40,10 @@ const SYMBOLS = [
     ['JEPG.MI', 'JPM Global Equity Premium Income (JEPG)'],
     ['JEPI', 'JPM US Equity Premium Income (JEPI)'],
     ['VGWD.DE', 'Vanguard FTSE All-World High Dividend Yield (VGWD)'],
+    // Obbligazionario: future BTP 10 anni e ETF governativi eurozona lunghi
+    // come riferimento per BTP medio-lungo e sovrane austriache lunghe
+    ['BTP10.MI', 'Future BTP 10 anni'],
+    ['DBXG.DE', 'Xtrackers Eurozone Government Bond 25+ (riferimento sovrane eurozona lunghe, inclusa Austria)'],
 ];
 
 async function fetchQuote(symbol) {
