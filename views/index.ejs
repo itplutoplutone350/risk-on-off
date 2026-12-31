@@ -50,6 +50,19 @@
             </div>
         </div>
 
+
+        <!-- Modifica lista titoli -->
+        <div class="bg-gray-800 p-4 sm:p-6 rounded-2xl shadow-xl border border-gray-700">
+            <h2 class="text-lg font-semibold text-gray-300 mb-2">La mia lista titoli</h2>
+            <p class="text-xs text-gray-400 mb-3">Aggiungi un titolo scrivendo il nome (anche indicativo) o toglilo con la ✕. La lista resta salvata in questo browser e viene usata a ogni analisi. Ottica: Buy se il prezzo è basso e conveniente senza rischi evidenti di ulteriori crolli, Sell se è alto e salito molto di recente, Hold se neutro.</p>
+            <div class="flex gap-2 mb-3">
+                <input id="nuovo-titolo" type="text" placeholder="Nome titolo, es. Generali, Apple, Eni..." class="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500" onkeydown="if(event.key==='Enter')aggiungiTitolo()">
+                <button onclick="aggiungiTitolo()" id="btn-aggiungi" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-xl transition text-sm shrink-0">➕ Aggiungi</button>
+            </div>
+            <p id="lista-msg" class="text-xs mb-3 hidden"></p>
+            <div id="lista-titoli" class="flex flex-wrap gap-2"></div>
+        </div>
+
         <!-- Tabella Giudizi Titoli / Asset -->
         <div class="bg-gray-800 p-4 sm:p-6 rounded-2xl shadow-xl border border-gray-700">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
@@ -233,6 +246,80 @@
             window.open(urlWhatsApp, '_blank');
         }
 
+
+        // --- Lista titoli modificabile (salvata nel browser) ---
+        const DEFAULT_TITOLI = <%- defaultTitoli %>;
+
+        function caricaLista() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('risk_titoli'));
+                if (Array.isArray(saved) && saved.length) return saved;
+            } catch (e) {}
+            return DEFAULT_TITOLI.map(([symbol, name]) => ({ symbol, name }));
+        }
+
+        function salvaLista(lista) {
+            localStorage.setItem('risk_titoli', JSON.stringify(lista));
+        }
+
+        function renderLista() {
+            const lista = caricaLista();
+            const box = document.getElementById('lista-titoli');
+            box.innerHTML = '';
+            lista.forEach((t, i) => {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-1.5 bg-gray-900 border border-gray-600 rounded-full pl-3 pr-1.5 py-1 text-xs';
+                chip.innerHTML = `<span>${t.name} <span class="text-gray-500 font-mono">${t.symbol}</span></span>`;
+                const x = document.createElement('button');
+                x.textContent = '✕';
+                x.title = 'Togli ' + t.name;
+                x.className = 'text-red-400 hover:text-red-300 font-bold px-1';
+                x.onclick = () => {
+                    const l = caricaLista();
+                    l.splice(i, 1);
+                    salvaLista(l);
+                    renderLista();
+                    mostraMsgLista(t.name + ' tolto dalla lista.', false);
+                };
+                chip.appendChild(x);
+                box.appendChild(chip);
+            });
+        }
+
+        function mostraMsgLista(testo, errore) {
+            const el = document.getElementById('lista-msg');
+            el.textContent = testo;
+            el.className = 'text-xs mb-3 ' + (errore ? 'text-red-400' : 'text-green-400');
+        }
+
+        async function aggiungiTitolo() {
+            const input = document.getElementById('nuovo-titolo');
+            const nome = input.value.trim();
+            if (!nome) return;
+            const btn = document.getElementById('btn-aggiungi');
+            btn.disabled = true;
+            mostraMsgLista('Cerco "' + nome + '"...', false);
+            try {
+                const r = await fetch('/api/search?q=' + encodeURIComponent(nome));
+                const result = await r.json();
+                if (!result.success) throw new Error(result.error || 'Titolo non trovato');
+                const lista = caricaLista();
+                if (lista.some(t => t.symbol === result.data.symbol)) {
+                    mostraMsgLista(result.data.name + ' (' + result.data.symbol + ') è già in lista.', true);
+                } else {
+                    lista.push({ symbol: result.data.symbol, name: result.data.name });
+                    salvaLista(lista);
+                    renderLista();
+                    mostraMsgLista('Aggiunto: ' + result.data.name + ' (' + result.data.symbol + (result.data.exchange ? ', ' + result.data.exchange : '') + '). Verrà valutato alla prossima analisi.', false);
+                    input.value = '';
+                }
+            } catch (err) {
+                mostraMsgLista(err.message, true);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
         async function eseguiAnalisi(tentativo = 1) {
             const loadingEl = document.getElementById('loading');
             const btnEl = document.getElementById('btn-analizza');
@@ -243,7 +330,11 @@
             btnEl.classList.add('opacity-50');
 
             try {
-                const response = await fetch('/api/analyze');
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ titoli: caricaLista() })
+                });
                 const result = await response.json();
 
                 if (result.success && result.data) {
@@ -286,6 +377,7 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            renderLista();
             const savedHistory = JSON.parse(localStorage.getItem('risk_history')) || [];
             if (savedHistory.length > 0) {
                 const ultimoElemento = savedHistory[savedHistory.length - 1];
